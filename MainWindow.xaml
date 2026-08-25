@@ -1,0 +1,891 @@
+<ui:FluentWindow x:Class="ShaderPurge.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        xmlns:converters="clr-namespace:ShaderPurge.Converters"
+        xmlns:viewModels="clr-namespace:ShaderPurge.ViewModels"
+        xmlns:models="clr-namespace:ShaderPurge.Models"
+        mc:Ignorable="d"
+        Title="ShaderPurge - GPU Shader Cache Manager"
+        Icon="pack://application:,,,/Assets/app.ico"
+        Height="820" Width="1200"
+        MinHeight="650" MinWidth="980"
+        WindowStartupLocation="CenterScreen"
+        WindowBackdropType="Mica"
+        Background="Transparent"
+        ExtendsContentIntoTitleBar="True"
+        AllowDrop="True"
+        DragOver="Window_DragOver"
+        Drop="Window_Drop">
+
+    <Window.DataContext>
+        <viewModels:MainViewModel />
+    </Window.DataContext>
+
+    <Window.Resources>
+        <converters:CategoryToColorConverter x:Key="CategoryColorConverter" />
+        <converters:CategoryToBackgroundConverter x:Key="CategoryBgConverter" />
+        <converters:BooleanToVisibilityConverter x:Key="BoolToVisConverter" />
+        <converters:BooleanToVisibilityConverter x:Key="InverseBoolToVisConverter" Invert="True" />
+        <converters:InverseBooleanConverter x:Key="InverseBoolConverter" />
+        <converters:StatusToBrushConverter x:Key="StatusBrushConverter" />
+        <converters:HexToBrushConverter x:Key="HexToBrushConverter" />
+        <converters:HexToColorConverter x:Key="HexToColorConverter" />
+
+        <!-- Modern Fluent Card Style -->
+        <Style x:Key="MetricCardStyle" TargetType="ui:Card">
+            <Setter Property="Padding" Value="16,14" />
+            <Setter Property="Margin" Value="0,0,12,0" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+        </Style>
+
+        <Style x:Key="FilterChipButton" TargetType="ui:Button">
+            <Setter Property="Padding" Value="11,5" />
+            <Setter Property="Margin" Value="0,0,5,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        </Style>
+
+        <!-- Smooth Entrance Storyboard for Filtered List -->
+        <Storyboard x:Key="ListEntranceAnimation">
+            <DoubleAnimation Storyboard.TargetName="CacheItemsListHost"
+                             Storyboard.TargetProperty="Opacity"
+                             From="0.0" To="1.0" Duration="0:0:0.35" />
+            <DoubleAnimation Storyboard.TargetName="CacheItemsListTranslate"
+                             Storyboard.TargetProperty="Y"
+                             From="15" To="0" Duration="0:0:0.35">
+                <DoubleAnimation.EasingFunction>
+                    <CubicEase EasingMode="EaseOut" />
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+        </Storyboard>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Top TitleBar with Theme Switcher, Settings & Options -->
+        <ui:TitleBar Grid.Row="0"
+                     Title="ShaderPurge"
+                     ShowMaximize="True"
+                     ShowMinimize="True"
+                     ShowClose="True"
+                     Margin="0,0,0,4">
+            <ui:TitleBar.Header>
+                <Grid VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,24,0">
+                        <Image Source="pack://application:,,,/Assets/logo.png" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <TextBlock Text="ShaderPurge" FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <Border Background="{DynamicResource CardStrokeColorDefaultBrush}" CornerRadius="4" Padding="4,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="v1.0" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                    </StackPanel>
+
+                    <!-- TitleBar Action Controls with Margin="24,0,0,0" -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="24,0,24,0">
+                        <!-- Auto Launcher Close Toggle -->
+                        <CheckBox Content="Safe-Purge (Close Launchers)"
+                                  IsChecked="{Binding SafePurgeLaunchers, Mode=TwoWay}"
+                                  ToolTip="Gracefully closes Steam, Epic, Ubisoft, EA &amp; Battle.net before purging to prevent file locks."
+                                  FontSize="11"
+                                  FontWeight="SemiBold"
+                                  VerticalAlignment="Center"
+                                  Margin="0,0,16,0" />
+
+                        <!-- Settings Toggle Button -->
+                        <ui:Button Appearance="Secondary"
+                                   Command="{Binding ToggleSettingsViewCommand}"
+                                   ToolTip="Open Settings &amp; Automation"
+                                   Padding="8,5"
+                                   CornerRadius="6"
+                                   Margin="0,0,8,0">
+                            <ui:SymbolIcon Symbol="Settings24" FontSize="16" />
+                        </ui:Button>
+
+                        <!-- Theme Toggle Button -->
+                        <ui:Button Appearance="Secondary"
+                                   Command="{Binding ToggleThemeCommand}"
+                                   ToolTip="Switch Theme (Light / Dark)"
+                                   Padding="8,5"
+                                   CornerRadius="6"
+                                   Margin="0,0,8,0">
+                            <ui:SymbolIcon Symbol="WeatherMoon24" FontSize="16" />
+                        </ui:Button>
+
+                        <!-- Add Custom Folder Button -->
+                        <ui:Button Appearance="Secondary"
+                                   Click="AddCustomFolder_Click"
+                                   ToolTip="Add Custom Game / Shader Directory"
+                                   Padding="10,5"
+                                   CornerRadius="6">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="FolderAdd24" Margin="0,0,6,0" FontSize="14" />
+                                <TextBlock Text="+ Custom Folder" FontSize="11" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </ui:Button>
+                    </StackPanel>
+                </Grid>
+            </ui:TitleBar.Header>
+        </ui:TitleBar>
+
+        <!-- Header Section -->
+        <Border Grid.Row="1" Margin="24,6,24,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Hero Title Lockup & Subtitle -->
+                <StackPanel Grid.Column="0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="ShaderPurge"
+                                   FontSize="24"
+                                   FontWeight="Bold"
+                                   FontFamily="Segoe UI Variable Display, Bahnschrift, Segoe UI"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                   VerticalAlignment="Center" />
+                        <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="6,2"
+                                Margin="8,0,10,0"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="v1.0"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                        <TextBlock Text="— Pipeline Cache Cleaner"
+                                   FontSize="24"
+                                   FontWeight="Bold"
+                                   FontFamily="Segoe UI Variable Display, Bahnschrift, Segoe UI"
+                                   VerticalAlignment="Center">
+                            <TextBlock.Effect>
+                                <DropShadowEffect Color="{DynamicResource TextFillColorPrimary}"
+                                                  Opacity="0.08"
+                                                  BlurRadius="4"
+                                                  ShadowDepth="1"
+                                                  Direction="270" />
+                            </TextBlock.Effect>
+                            <TextBlock.Foreground>
+                                <LinearGradientBrush x:Name="TitleGradientBrush"
+                                                     StartPoint="-0.5,0"
+                                                     EndPoint="0.5,0">
+                                    <GradientStop Color="{DynamicResource TextFillColorPrimary}" Offset="0.0" />
+                                    <GradientStop Color="{Binding GpuAccentColor, Converter={StaticResource HexToColorConverter}}" Offset="0.5" />
+                                    <GradientStop Color="{DynamicResource TextFillColorPrimary}" Offset="1.0" />
+                                </LinearGradientBrush>
+                            </TextBlock.Foreground>
+                            <TextBlock.Triggers>
+                                <EventTrigger RoutedEvent="Loaded">
+                                    <BeginStoryboard>
+                                        <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                            <PointAnimation Storyboard.TargetName="TitleGradientBrush"
+                                                             Storyboard.TargetProperty="StartPoint"
+                                                             From="-0.5,0" To="0.5,0"
+                                                             Duration="0:0:5"
+                                                             AccelerationRatio="0.3"
+                                                             DecelerationRatio="0.3" />
+                                            <PointAnimation Storyboard.TargetName="TitleGradientBrush"
+                                                             Storyboard.TargetProperty="EndPoint"
+                                                             From="0.5,0" To="1.5,0"
+                                                             Duration="0:0:5"
+                                                             AccelerationRatio="0.3"
+                                                             DecelerationRatio="0.3" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </EventTrigger>
+                            </TextBlock.Triggers>
+                        </TextBlock>
+                    </StackPanel>
+                    <TextBlock Text="Flush corrupt GPU driver &amp; engine caches to eliminate frametime spikes and micro-stutter."
+                               FontSize="12.5"
+                               Foreground="#8E8E93"
+                               Margin="0,4,0,24" />
+                </StackPanel>
+
+                <!-- Header Actions: Primary Purge Button (Collapsed when Settings is Active) -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,20"
+                            Visibility="{Binding IsSettingsViewActive, Converter={StaticResource InverseBoolToVisConverter}}">
+                    <ui:Button Appearance="Secondary"
+                               Command="{Binding ScanCachesCommand}"
+                               IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBoolConverter}}"
+                               Padding="16,9"
+                               Margin="0,0,8,0"
+                               CornerRadius="6">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="ArrowSync24" Margin="0,0,8,0" />
+                            <TextBlock Text="Quick Scan" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </ui:Button>
+
+                    <ui:Button Appearance="Primary"
+                               Command="{Binding PurgeSelectedCommand}"
+                               IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBoolConverter}}"
+                               Background="#E74C3C"
+                               BorderBrush="#C0392B"
+                               Padding="20,9"
+                               CornerRadius="6">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Delete24" Margin="0,0,8,0" />
+                            <TextBlock Text="{Binding SelectedCacheSizeFormatted, StringFormat='Purge Selected ({0})'}"
+                                       FontWeight="Bold" />
+                        </StackPanel>
+                    </ui:Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- DASHBOARD VIEW: Metric Summary Cards Row with Margin="24,0,24,28" -->
+        <Grid Grid.Row="2" Margin="24,0,24,28" Visibility="{Binding IsSettingsViewActive, Converter={StaticResource InverseBoolToVisConverter}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Card 1: Reclaimable Space -->
+            <ui:Card Grid.Column="0" Style="{StaticResource MetricCardStyle}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Orientation="Horizontal" Grid.Row="0">
+                        <ui:SymbolIcon Symbol="HardDrive24" Foreground="#8A8A8A" FontSize="16" Margin="0,0,6,0" />
+                        <TextBlock Text="RECLAIMABLE SPACE" FontSize="11" FontWeight="Bold" Foreground="#8A8A8A" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="1" Text="{Binding TotalCacheSizeFormatted}"
+                               FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,4,0,2" />
+                    <TextBlock Grid.Row="2" Text="Total detected shader caches" FontSize="11" Foreground="#8A8A8A" />
+                </Grid>
+            </ui:Card>
+
+            <!-- Card 2: Cached Files -->
+            <ui:Card Grid.Column="1" Style="{StaticResource MetricCardStyle}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Orientation="Horizontal" Grid.Row="0">
+                        <ui:SymbolIcon Symbol="DocumentMultiple24" Foreground="#8A8A8A" FontSize="16" Margin="0,0,6,0" />
+                        <TextBlock Text="CACHED FILES" FontSize="11" FontWeight="Bold" Foreground="#8A8A8A" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="1" Text="{Binding TotalFilesCount, StringFormat={}{0:N0}}"
+                               FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,4,0,2" />
+                    <TextBlock Grid.Row="2" Text="{Binding ActiveLocationsCount, StringFormat={}{0} active cache targets}"
+                               FontSize="11" Foreground="#8A8A8A" />
+                </Grid>
+            </ui:Card>
+
+            <!-- Card 3: Dynamic Hardware GPU Adapter (Vendor Tinted) -->
+            <ui:Card Grid.Column="2" Style="{StaticResource MetricCardStyle}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Orientation="Horizontal" Grid.Row="0">
+                        <ui:SymbolIcon Symbol="Desktop24" Foreground="{Binding GpuAccentColor, Converter={StaticResource HexToBrushConverter}}" FontSize="16" Margin="0,0,6,0" />
+                        <TextBlock Text="GRAPHICS ADAPTER" FontSize="11" FontWeight="Bold" Foreground="#8A8A8A" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="1" Text="{Binding DetectedGpuSummary}"
+                               FontSize="14" FontWeight="Bold"
+                               Foreground="{Binding GpuAccentColor, Converter={StaticResource HexToBrushConverter}}"
+                               Margin="0,8,0,4"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding DetectedGpuSummary}" />
+                    <TextBlock Grid.Row="2" Text="Active GPU" FontSize="11" Foreground="#8A8A8A" />
+                </Grid>
+            </ui:Card>
+
+            <!-- Card 4: Selected for Purge -->
+            <ui:Card Grid.Column="3" Margin="0" Style="{StaticResource MetricCardStyle}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Orientation="Horizontal" Grid.Row="0">
+                        <ui:SymbolIcon Symbol="CheckmarkCircle24" Foreground="#8A8A8A" FontSize="16" Margin="0,0,6,0" />
+                        <TextBlock Text="SELECTED TO PURGE" FontSize="11" FontWeight="Bold" Foreground="#8A8A8A" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="1" Text="{Binding SelectedCacheSizeFormatted}"
+                               FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,4,0,2" />
+                    <TextBlock Grid.Row="2" Text="{Binding SelectedEntriesCount, StringFormat={}{0} targets chosen}"
+                               FontSize="11" Foreground="#8A8A8A" />
+                </Grid>
+            </ui:Card>
+        </Grid>
+
+        <!-- DASHBOARD VIEW: Main Workspace Filter & List with Drag & Drop -->
+        <Border Grid.Row="3" Margin="24,0,24,12"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                CornerRadius="8"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                Visibility="{Binding IsSettingsViewActive, Converter={StaticResource InverseBoolToVisConverter}}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Filter & Search Toolbar with Margin="0,0,0,16" -->
+                <Border Grid.Row="0" Padding="14,10"
+                        Margin="0,0,0,16"
+                        Background="{DynamicResource ControlFillColorDefaultBrush}"
+                        CornerRadius="8,8,0,0"
+                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                        BorderThickness="0,0,0,1">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Filter Chips (Non-Empty Selected by Default) -->
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <ui:Button Content="Non-Empty" Command="{Binding ApplyFilterCommand}" CommandParameter="Non-Empty" Style="{StaticResource FilterChipButton}" />
+                            <ui:Button Content="All" Command="{Binding ApplyFilterCommand}" CommandParameter="All" Style="{StaticResource FilterChipButton}" />
+                            <ui:Button Content="DirectX" Command="{Binding ApplyFilterCommand}" CommandParameter="DirectX" Style="{StaticResource FilterChipButton}" />
+                            <ui:Button Content="NVIDIA" Command="{Binding ApplyFilterCommand}" CommandParameter="NVIDIA" Style="{StaticResource FilterChipButton}" />
+                            <ui:Button Content="AMD" Command="{Binding ApplyFilterCommand}" CommandParameter="AMD" Style="{StaticResource FilterChipButton}" />
+                            <ui:Button Content="Intel" Command="{Binding ApplyFilterCommand}" CommandParameter="Intel" Style="{StaticResource FilterChipButton}" />
+                            <ui:Button Content="Steam" Command="{Binding ApplyFilterCommand}" CommandParameter="Steam" Style="{StaticResource FilterChipButton}" />
+                            <ui:Button Content="Engines" Command="{Binding ApplyFilterCommand}" CommandParameter="Engines" Style="{StaticResource FilterChipButton}" />
+                            <ui:Button Content="Custom" Command="{Binding ApplyFilterCommand}" CommandParameter="Custom" Style="{StaticResource FilterChipButton}" />
+                        </StackPanel>
+
+                        <!-- Search Box -->
+                        <ui:TextBox Grid.Column="1"
+                                    PlaceholderText="Search caches, games, paths..."
+                                    Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                    Icon="{ui:SymbolIcon Search24}"
+                                    ClearButtonEnabled="True"
+                                    MinWidth="240"
+                                    MaxWidth="360"
+                                    Margin="14,0"
+                                    Height="32"
+                                    FontSize="12"
+                                    VerticalAlignment="Center" />
+
+                        <!-- Batch Selection Buttons -->
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <ui:Button Content="Select All"
+                                       Command="{Binding SelectAllCommand}"
+                                       FontSize="11"
+                                       Padding="10,5"
+                                       Margin="0,0,6,0"
+                                       CornerRadius="4" />
+                            <ui:Button Content="Deselect All"
+                                       Command="{Binding DeselectAllCommand}"
+                                       FontSize="11"
+                                       Padding="10,5"
+                                       Margin="0,0,6,0"
+                                       CornerRadius="4" />
+                            <ui:Button Content="Non-Empty Only"
+                                       Command="{Binding SelectNonEmptyOnlyCommand}"
+                                       FontSize="11"
+                                       Padding="10,5"
+                                       CornerRadius="4" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Cache Items List with Animated Host -->
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12,8">
+                    <Grid x:Name="CacheItemsListHost">
+                        <Grid.RenderTransform>
+                            <TranslateTransform x:Name="CacheItemsListTranslate" Y="0" />
+                        </Grid.RenderTransform>
+
+                        <ItemsControl ItemsSource="{Binding FilteredEntries}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type models:ShaderCacheEntry}">
+                                    <Border Margin="0,0,0,8"
+                                            Padding="18,14"
+                                            Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="6">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter Property="BorderBrush" Value="#443498DB" />
+                                                    </Trigger>
+                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                        <Setter Property="BorderBrush" Value="#663498DB" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="120" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="90" />
+                                                <ColumnDefinition Width="110" />
+                                                <ColumnDefinition Width="170" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <!-- Checkbox -->
+                                            <CheckBox Grid.Column="0"
+                                                      IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                      IsEnabled="{Binding Exists}"
+                                                      VerticalAlignment="Center"
+                                                      Margin="0,0,12,0" />
+
+                                            <!-- Category Badge -->
+                                            <Border Grid.Column="1"
+                                                    Background="{Binding Category, Converter={StaticResource CategoryBgConverter}}"
+                                                    BorderBrush="{Binding Category, Converter={StaticResource CategoryColorConverter}}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="4"
+                                                    Padding="6,3"
+                                                    HorizontalAlignment="Left"
+                                                    VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding CategoryName}"
+                                                           Foreground="{Binding Category, Converter={StaticResource CategoryColorConverter}}"
+                                                           FontSize="11"
+                                                           FontWeight="Bold" />
+                                            </Border>
+
+                                            <!-- Name & Path (High-contrast legible path font) -->
+                                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="8,0,12,0">
+                                                <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                <TextBlock Text="{Binding Description}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,1,0,2" />
+                                                <TextBlock Text="{Binding Path}" FontSize="10" FontFamily="Consolas" Foreground="#5A5A5A" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}" />
+                                            </StackPanel>
+
+                                            <!-- File Count -->
+                                            <StackPanel Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,14,0">
+                                                <TextBlock Text="Files" FontSize="10" Foreground="#8A8A8A" HorizontalAlignment="Right" />
+                                                <TextBlock Text="{Binding FileCount, StringFormat={}{0:N0}}"
+                                                           FontWeight="SemiBold"
+                                                           FontSize="13"
+                                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                           HorizontalAlignment="Right" />
+                                            </StackPanel>
+
+                                            <!-- Size -->
+                                            <StackPanel Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,14,0">
+                                                <TextBlock Text="Size" FontSize="10" Foreground="#8A8A8A" HorizontalAlignment="Right" />
+                                                <TextBlock Text="{Binding SizeFormatted}"
+                                                           FontWeight="Bold"
+                                                           FontSize="14"
+                                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                           HorizontalAlignment="Right" />
+                                            </StackPanel>
+
+                                            <!-- Status -->
+                                            <StackPanel Grid.Column="5" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="4,0,8,0">
+                                                <TextBlock Text="Status" FontSize="10" Foreground="#8A8A8A" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Ellipse Width="6" Height="6"
+                                                             Fill="{Binding Status, Converter={StaticResource StatusBrushConverter}}"
+                                                             Margin="0,0,6,0"
+                                                             VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding Status}"
+                                                               FontSize="11"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{Binding Status, Converter={StaticResource StatusBrushConverter}}"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               ToolTip="{Binding Status}" />
+                                                </StackPanel>
+                                            </StackPanel>
+
+                                            <!-- Action Buttons -->
+                                            <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <ui:Button Icon="{ui:SymbolIcon FolderOpen24}"
+                                                           Command="{Binding DataContext.OpenFolderCommand, RelativeSource={RelativeSource AncestorType=ui:FluentWindow}}"
+                                                           CommandParameter="{Binding}"
+                                                           ToolTip="Open Cache Folder in File Explorer"
+                                                           Padding="8,6"
+                                                           CornerRadius="4"
+                                                           Appearance="Secondary" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+
+        <!-- SETTINGS PAGE VIEW -->
+        <Grid Grid.Row="2" Grid.RowSpan="3" Margin="24,0,24,12" Visibility="{Binding IsSettingsViewActive, Converter={StaticResource BoolToVisConverter}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Settings Subheader -->
+            <Border Grid.Row="0" Margin="0,0,0,16">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <ui:SymbolIcon Symbol="Settings24" FontSize="18" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,8,0" />
+                            <TextBlock Text="Application Settings &amp; Automation" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        </StackPanel>
+                        <TextBlock Text="Configure window behavior, threshold triggers, and automated background cache purges."
+                                   FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,3,0,0" />
+                    </StackPanel>
+                    <ui:Button Grid.Column="1" Appearance="Primary" Command="{Binding ToggleSettingsViewCommand}" Padding="16,8" CornerRadius="6">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Checkmark24" Margin="0,0,6,0" />
+                            <TextBlock Text="Save &amp; Return to Dashboard" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </ui:Button>
+                </Grid>
+            </Border>
+
+            <!-- Settings Cards Container -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,8,0">
+                <StackPanel>
+                    <!-- Card Group 1: General & Window Behavior -->
+                    <ui:Card Margin="0,0,0,16" Padding="20,16" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                                <ui:SymbolIcon Symbol="Window24" Foreground="#3498DB" FontSize="18" Margin="0,0,8,0" />
+                                <TextBlock Text="General &amp; Window Behavior" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            </StackPanel>
+
+                            <!-- Start with Windows -->
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                    <TextBlock Text="Start with Windows" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    <TextBlock Text="Automatically launch ShaderPurge in background tray on Windows startup." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                                <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding StartWithWindows, Mode=TwoWay}" />
+                            </Grid>
+
+                            <Separator Background="{DynamicResource ControlStrokeColorDefaultBrush}" Margin="0,4,0,12" />
+
+                            <!-- When Closing Window -->
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                    <TextBlock Text="When Closing Window ('X')" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    <TextBlock Text="Choose whether clicking the close button exits the application or minimizes to the system tray." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                                <ComboBox Grid.Column="1" SelectedIndex="{Binding CloseActionIndex, Mode=TwoWay}" Width="200" MinHeight="36" Padding="10,4,10,4">
+                                    <ComboBoxItem Content="Exit Application" />
+                                    <ComboBoxItem Content="Minimize to System Tray" />
+                                </ComboBox>
+                            </Grid>
+
+                            <Separator Background="{DynamicResource ControlStrokeColorDefaultBrush}" Margin="0,4,0,12" />
+
+                            <!-- Show Notification on Minimize -->
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                    <TextBlock Text="Show Notification on Minimize" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    <TextBlock Text="Display a balloon tooltip in the taskbar notification area when minimized." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                                <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowCloseToTrayNotice, Mode=TwoWay}" />
+                            </Grid>
+
+                            <Separator Background="{DynamicResource ControlStrokeColorDefaultBrush}" Margin="0,4,0,12" />
+
+                            <!-- Safe-Purge Launchers -->
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                    <TextBlock Text="Safe-Purge (Graceful Launcher Termination)" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    <TextBlock Text="Gracefully close Steam, Epic, Ubisoft, EA &amp; Battle.net before purging to prevent file-in-use errors." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                                <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding SafePurgeLaunchers, Mode=TwoWay}" />
+                            </Grid>
+                        </StackPanel>
+                    </ui:Card>
+
+                    <!-- Card Group 2: Automation & Background Triggers -->
+                    <ui:Card Margin="0,0,0,16" Padding="20,16" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                                <ui:SymbolIcon Symbol="FlashAuto24" Foreground="#00D26A" FontSize="18" Margin="0,0,8,0" />
+                                <TextBlock Text="Automation &amp; Background Triggers" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            </StackPanel>
+
+                            <!-- Auto-Purge on Storage Threshold -->
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                    <TextBlock Text="Auto-Purge on Storage Threshold" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    <TextBlock Text="Automatically purge caches in background when detected size exceeds the threshold." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <ui:TextBox Text="{Binding SizeTriggerValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="80" MinHeight="36" Padding="8,4" Margin="0,0,6,0" FontSize="12" IsEnabled="{Binding EnableSizeTrigger}" />
+                                    <ComboBox SelectedIndex="{Binding SizeTriggerUnitIndex, Mode=TwoWay}" Width="80" MinHeight="36" Padding="10,4,10,4" Margin="0,0,12,0" IsEnabled="{Binding EnableSizeTrigger}">
+                                        <ComboBoxItem Content="MB" />
+                                        <ComboBoxItem Content="GB" />
+                                    </ComboBox>
+                                    <ui:ToggleSwitch IsChecked="{Binding EnableSizeTrigger, Mode=TwoWay}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Separator Background="{DynamicResource ControlStrokeColorDefaultBrush}" Margin="0,4,0,12" />
+
+                            <!-- Scheduled Auto-Purge -->
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                    <TextBlock Text="Scheduled Auto-Purge" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    <TextBlock Text="Perform an automated background cache purge at a designated interval and time." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <ComboBox SelectedIndex="{Binding ScheduleIntervalIndex, Mode=TwoWay}" Width="130" MinHeight="36" Padding="10,4,10,4" Margin="0,0,6,0" IsEnabled="{Binding EnableScheduleTrigger}">
+                                        <ComboBoxItem Content="Daily" />
+                                        <ComboBoxItem Content="Every 3 Days" />
+                                        <ComboBoxItem Content="Weekly" />
+                                        <ComboBoxItem Content="Monthly" />
+                                    </ComboBox>
+                                    <ui:TextBox Text="{Binding ScheduleTimeString, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="75" MinHeight="36" Padding="8,4" ToolTip="Time (HH:mm)" Margin="0,0,12,0" FontSize="12" IsEnabled="{Binding EnableScheduleTrigger}" />
+                                    <ui:ToggleSwitch IsChecked="{Binding EnableScheduleTrigger, Mode=TwoWay}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Separator Background="{DynamicResource ControlStrokeColorDefaultBrush}" Margin="0,4,0,12" />
+
+                            <!-- Notification after Auto-Purge -->
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                    <TextBlock Text="Send Windows Notification after Auto-Purge" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    <TextBlock Text="Receive a taskbar balloon report with reclaimed space whenever a background auto-purge triggers." FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                                <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding NotifyOnAutoPurge, Mode=TwoWay}" />
+                            </Grid>
+                        </StackPanel>
+                    </ui:Card>
+
+                    <!-- Card Group 3: About & Diagnostics -->
+                    <ui:Card Margin="0,0,0,16" Padding="20,16" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <ui:SymbolIcon Symbol="Info24" Foreground="#9B59B6" FontSize="18" Margin="0,0,8,0" />
+                                    <TextBlock Text="About &amp; Hardware Diagnostics" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding DetectedGpuSummary, StringFormat='Active Hardware: {0}'}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,0" />
+                                <TextBlock Text="ShaderPurge v1.0 — High-Performance DirectX, GPU &amp; Steam Pipeline Cache Purge Engine" FontSize="11" Foreground="#8A8A8A" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <ui:Button Grid.Column="1" Appearance="Danger" Command="{Binding ResetSettingsToDefaultCommand}" Padding="14,6" CornerRadius="6" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Symbol="ArrowReset24" Margin="0,0,6,0" />
+                                    <TextBlock Text="Reset All Settings to Default" FontWeight="SemiBold" FontSize="11" />
+                                </StackPanel>
+                            </ui:Button>
+                        </Grid>
+                    </ui:Card>
+
+                    <!-- Card Group 4: Credits & Open-Source Licenses -->
+                    <ui:Card Margin="0,0,0,16" Padding="20,16" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                        <ui:SymbolIcon Symbol="Certificate24" Foreground="#E67E22" FontSize="18" Margin="0,0,8,0" />
+                                        <TextBlock Text="Credits &amp; Open-Source Licenses" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    </StackPanel>
+                                    <TextBlock Text="Developer: Stanorius (ghostrager1990) • Application License: MIT License (Free and Open-Source Software)" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <ui:Button Grid.Column="1" Appearance="Secondary" Command="{Binding ToggleThirdPartyLicensesCommand}" Padding="12,6" CornerRadius="6" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="DocumentBulletList24" Margin="0,0,6,0" FontSize="14" />
+                                        <TextBlock Text="View Third-Party Notices" FontWeight="SemiBold" FontSize="11" />
+                                    </StackPanel>
+                                </ui:Button>
+                            </Grid>
+
+                            <!-- Collapsible Third-Party Notices -->
+                            <Border Visibility="{Binding ShowThirdPartyLicenses, Converter={StaticResource BoolToVisConverter}}"
+                                    Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="16,12"
+                                    Margin="0,4,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="Integrated Third-Party Libraries:" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
+                                    <TextBlock Text="• WPF-UI (MIT License) — Copyright © Lepoco / WPF-UI Contributors" FontSize="11" FontFamily="Consolas" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                    <TextBlock Text="• CommunityToolkit.Mvvm (MIT License) — Copyright © .NET Foundation and Contributors" FontSize="11" FontFamily="Consolas" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                    <TextBlock Text="• Microsoft.Win32.Registry &amp; System.Management (MIT License) — Copyright © Microsoft Corporation" FontSize="11" FontFamily="Consolas" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,6" />
+                                    <TextBlock Text="Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files, to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software."
+                                               FontSize="10" Foreground="#7A7A7A" TextWrapping="Wrap" FontStyle="Italic" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Legal Disclaimer -->
+                            <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="12,8">
+                                <TextBlock Text="Disclaimer: ShaderPurge is an independent utility not affiliated with, endorsed by, or sponsored by Microsoft, AMD, NVIDIA, Intel, Valve, or Epic Games. All product names, logos, and brands are property of their respective owners."
+                                           FontSize="10.5"
+                                           Foreground="#7A7A7A"
+                                           TextWrapping="Wrap" />
+                            </Border>
+                        </StackPanel>
+                    </ui:Card>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- Notification / Status Banner with Closed Launcher Relaunch -->
+        <Border Grid.Row="4"
+                Visibility="{Binding ShowBanner, Converter={StaticResource BoolToVisConverter}}"
+                Margin="24,0,24,8"
+                Padding="16,10"
+                Background="{DynamicResource ControlFillColorDefaultBrush}"
+                BorderBrush="#3498DB"
+                BorderThickness="1"
+                CornerRadius="6">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ui:SymbolIcon Grid.Column="0" Symbol="Info24" Foreground="#3498DB" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding BannerMessage}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" />
+
+                <!-- Relaunch Apps Button (if launchers were closed) -->
+                <ui:Button Grid.Column="2"
+                           Appearance="Primary"
+                           Background="#2ECC71"
+                           BorderBrush="#27AE60"
+                           Command="{Binding RelaunchClosedAppsCommand}"
+                           Visibility="{Binding HasClosedLaunchersToRestore, Converter={StaticResource BoolToVisConverter}}"
+                           Margin="0,0,8,0"
+                           Padding="12,6"
+                           CornerRadius="4"
+                           VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="Play24" Margin="0,0,6,0" FontSize="14" />
+                        <TextBlock Text="Relaunch Closed Launchers" FontWeight="Bold" FontSize="11" />
+                    </StackPanel>
+                </ui:Button>
+
+                <ui:Button Grid.Column="3" Icon="{ui:SymbolIcon Dismiss24}" Command="{Binding DismissBannerCommand}" Appearance="Transparent" Padding="4" CornerRadius="4" VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+
+        <!-- Cleaned-up Status and Progress Bar across full bottom width -->
+        <Border Grid.Row="5"
+                Padding="24,12"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                BorderThickness="0,1,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <ui:ProgressRing IsIndeterminate="True"
+                                         Width="14" Height="14"
+                                         Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisConverter}}"
+                                         Margin="0,0,8,0" />
+                        <TextBlock Text="{Binding StatusMessage}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+
+                    <ProgressBar Value="{Binding ProgressValue}"
+                                 Maximum="100"
+                                 Height="3"
+                                 Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                 Foreground="#3498DB"
+                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisConverter}}" />
+                </StackPanel>
+
+                <!-- Author Attribution -->
+                <TextBlock Grid.Column="1"
+                           Text="ShaderPurge v1.0 • Developed by Stanorius © 2026"
+                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                           FontSize="12"
+                           VerticalAlignment="Center"
+                           HorizontalAlignment="Right"
+                           Margin="0,0,16,0" />
+            </Grid>
+        </Border>
+    </Grid>
+</ui:FluentWindow>

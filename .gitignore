@@ -1,0 +1,15 @@
+## Build and output directories
+bin/
+obj/
+publish/
+*.user
+*.suo
+.vs/
+.vscode/
+.antigravity/
+
+## OS generated files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
