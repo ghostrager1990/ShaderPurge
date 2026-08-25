@@ -52,6 +52,13 @@ Modern 3D games precompile shaders into local driver and API caches to avoid run
 * [.NET 9.0 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
 * Visual Studio 2022 or VS Code
 
+## Building from Source
+
+### Prerequisites
+* Windows 10 / 11 (x64)
+* [.NET 9.0 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
+* Visual Studio 2022 or VS Code
+
 ### Build & Run
 ```bash
 # Clone repository
@@ -61,20 +68,40 @@ cd ShaderPurge
 # Compile & Run
 dotnet build
 dotnet run
+```
 
-# Compile Standalone Single-File Binary
+### Compile Standalone Single-File Binary
+```bash
 dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o "./publish"
+```
 
-# Tech Stack
-Language & Framework: C# / .NET 9.0 (WPF)
+---
 
-UI Controls: WPF-UI (Fluent Design System)
+## Target Cache Locations
 
-Architecture: MVVM (CommunityToolkit.Mvvm)
+| Target | Category | Path |
+| :--- | :--- | :--- |
+| **DirectX D3DSCache** | Direct3D | `%LocalAppData%\D3DSCache` |
+| **AMD Radeon DxCache** | GPU Driver | `%LocalAppData%\AMD\DxCache` |
+| **AMD Radeon DxcCache** | GPU Raytracing | `%LocalAppData%\AMD\DxcCache` |
+| **AMD Radeon OglCache** | OpenGL | `%LocalAppData%\AMD\OglCache` |
+| **NVIDIA DXCache** | GPU Driver | `%LocalAppData%\NVIDIA\DXCache` |
+| **NVIDIA GLCache** | OpenGL/Vulkan | `%LocalAppData%\NVIDIA Corporation\NV_Cache` |
+| **Steam Web & UI Cache** | Launcher | `%LocalAppData%\Steam\htmlcache` |
+| **Ubisoft Connect** | Launcher | `%LocalAppData%\Ubisoft Game Launcher\cache` |
 
-Privileges: Windows UAC Manifest (requireAdministrator)
+---
+
+## Tech Stack
+
+* **Language & Framework:** C# / .NET 9.0 (WPF)
+* **UI Controls:** `WPF-UI` (Fluent Design System)
+* **Architecture:** MVVM (`CommunityToolkit.Mvvm`)
+* **Privileges:** Windows UAC Manifest (`requireAdministrator`)
+
+---
 
 ## License & Disclaimer
-License: Distributed under the MIT License.
 
-Disclaimer: ShaderPurge is an independent utility not affiliated with, endorsed by, or sponsored by Microsoft, AMD, NVIDIA, Intel, Valve, Epic Games, or Ubisoft. All product names, logos, and brands are property of their respective owners.
+* **License:** Distributed under the [MIT License](LICENSE).
+* **Disclaimer:** *ShaderPurge is an independent utility not affiliated with, endorsed by, or sponsored by Microsoft, AMD, NVIDIA, Intel, Valve, Epic Games, or Ubisoft. All product names, logos, and brands are property of their respective owners.*
