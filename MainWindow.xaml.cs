@@ -41,14 +41,31 @@ namespace ShaderPurge
                 System.Drawing.Icon? appIcon = null;
                 try
                 {
-                    var iconPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "app.ico");
-                    if (File.Exists(iconPath))
+                    var iconUri = new Uri("pack://application:,,,/ShaderPurge;component/Assets/app.ico", UriKind.Absolute);
+                    var streamInfo = System.Windows.Application.GetResourceStream(iconUri);
+                    if (streamInfo != null)
                     {
-                        appIcon = new System.Drawing.Icon(iconPath);
+                        using var stream = streamInfo.Stream;
+                        appIcon = new System.Drawing.Icon(stream);
                     }
                 }
                 catch
                 {
+                }
+
+                if (appIcon == null)
+                {
+                    try
+                    {
+                        var iconPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "app.ico");
+                        if (File.Exists(iconPath))
+                        {
+                            appIcon = new System.Drawing.Icon(iconPath);
+                        }
+                    }
+                    catch
+                    {
+                    }
                 }
 
                 _notifyIcon = new System.Windows.Forms.NotifyIcon

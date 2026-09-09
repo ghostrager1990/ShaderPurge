@@ -9,7 +9,7 @@
         xmlns:models="clr-namespace:ShaderPurge.Models"
         mc:Ignorable="d"
         Title="ShaderPurge - GPU Shader Cache Manager"
-        Icon="pack://application:,,,/Assets/app.ico"
+        Icon="pack://application:,,,/ShaderPurge;component/Assets/app.ico"
         Height="820" Width="1200"
         MinHeight="650" MinWidth="980"
         WindowStartupLocation="CenterScreen"
@@ -96,10 +96,10 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,24,0">
-                        <Image Source="pack://application:,,,/Assets/logo.png" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <Image Source="pack://application:,,,/ShaderPurge;component/Assets/logo.png" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
                         <TextBlock Text="ShaderPurge" FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                         <Border Background="{DynamicResource CardStrokeColorDefaultBrush}" CornerRadius="4" Padding="4,1" Margin="6,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="v1.0" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="v1.1" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         </Border>
                     </StackPanel>
 
@@ -174,7 +174,7 @@
                                 Padding="6,2"
                                 Margin="8,0,10,0"
                                 VerticalAlignment="Center">
-                            <TextBlock Text="v1.0"
+                            <TextBlock Text="v1.1"
                                        FontSize="11"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
@@ -736,7 +736,7 @@
                                     <TextBlock Text="About &amp; Hardware Diagnostics" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                 </StackPanel>
                                 <TextBlock Text="{Binding DetectedGpuSummary, StringFormat='Active Hardware: {0}'}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,0" />
-                                <TextBlock Text="ShaderPurge v1.0 — High-Performance DirectX, GPU &amp; Steam Pipeline Cache Purge Engine" FontSize="11" Foreground="#8A8A8A" Margin="0,2,0,0" />
+                                <TextBlock Text="ShaderPurge v1.1.0 — High-Performance DirectX, GPU &amp; Steam Pipeline Cache Purge Engine" FontSize="11" Foreground="#8A8A8A" Margin="0,2,0,0" />
                             </StackPanel>
                             <ui:Button Grid.Column="1" Appearance="Danger" Command="{Binding ResetSettingsToDefaultCommand}" Padding="14,6" CornerRadius="6" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal">
@@ -879,7 +879,7 @@
 
                 <!-- Author Attribution -->
                 <TextBlock Grid.Column="1"
-                           Text="ShaderPurge v1.0 • Developed by Stanorius © 2026"
+                           Text="ShaderPurge v1.1.0 • Developed by Stanorius © 2026"
                            Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                            FontSize="12"
                            VerticalAlignment="Center"
