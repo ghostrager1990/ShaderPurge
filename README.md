@@ -68,6 +68,9 @@ Grab the latest build from **[Releases](https://github.com/ghostrager1990/Shader
 > [!TIP]
 > After purging, your first few minutes in a game may briefly rebuild fresh shaders—after that, frametimes settle cleanly with zero stale bloat left behind.
 
+> [!NOTE]
+> **Windows SmartScreen warning?** Because this is a free, open-source solo project without a paid Authenticode certificate, Windows may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway**—all release zips are built transparently from this source code by GitHub Actions, and you can scan any file on [VirusTotal](https://www.virustotal.com/) or build from source yourself.
+
 ---
 
 ## 🎯 Supported Cache Targets
