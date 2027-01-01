@@ -29,8 +29,9 @@ Modern 3D games precompile shaders into local driver and API caches to avoid run
 * **Game Launchers & Engines:** Cleans embedded web caches and render data for Steam, Ubisoft Connect, EA App, Epic Games, and Battle.net.
 * **Dynamic Hardware Theming:** UI automatically detects and themes itself to match your active GPU vendor (Radeon Crimson, GeForce Green, Intel Blue).
 * **Safe-Purge Engine:** Gracefully terminates running game launchers before purging to prevent file-in-use and access-denied conflicts.
+* **Single-Instance Guard & Accurate Counting:** Named `Mutex` prevents duplicate copies/tray icons, and nested Steam shader caches are deduplicated so size triggers never double-count.
 * **Background Automation:**
-  * **Size Trigger:** Auto-purge when reclaimable storage exceeds a custom limit ($X\text{ MB / GB}$).
+  * **Size Trigger:** Auto-purge when reclaimable storage exceeds a custom limit (`X MB / GB`).
   * **Scheduled Purge:** Set automated runs on a Daily, 3-Day, Weekly, or Monthly cadence at specific hours.
 * **Custom Folder Support:** Add, scan, and monitor custom cache or game directory targets.
 * **Light & Dark Theme:** Full Fluent Design interface with theme switching.
@@ -39,9 +40,10 @@ Modern 3D games precompile shaders into local driver and API caches to avoid run
 
 ## Installation & Download
 
-1. Download the latest standalone **`ShaderPurge.exe`** from the [Releases](https://github.com/ghostrager1990/ShaderPurge/releases) page.
-2. Run **`ShaderPurge.exe`** (requires Administrator elevation to purge protected driver directories).
-3. No `.NET` runtime or external dependencies required—fully self-contained.
+1. Visit the [Releases](https://github.com/ghostrager1990/ShaderPurge/releases) page and download one of the builds:
+   * **`ShaderPurge-v1.1.1-win-x64.zip` (~73 MB):** Recommended — self-contained standalone build (no `.NET 9` runtime required).
+   * **`ShaderPurge-v1.1.1-win-x64-slim.zip` (~4.9 MB):** Framework-dependent build for systems that already have **.NET 9 Desktop Runtime** installed.
+2. Extract and run **`ShaderPurge.exe`** (requires Administrator elevation to purge protected driver directories).
 
 ---
 
