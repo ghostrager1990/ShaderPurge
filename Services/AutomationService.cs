@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Threading;
@@ -53,11 +55,14 @@ namespace ShaderPurge.Services
                         : settings.SizeTriggerValue * 1024.0 * 1024.0;
 
                     var entries = await _scannerService.ScanAllCachesAsync(settings.CustomDirectories);
-                    long totalBytes = entries.Where(e => e.Exists).Sum(e => e.SizeBytes);
+                    long totalBytes = ComputeDeduplicatedTotalBytes(entries);
 
                     if (totalBytes >= thresholdBytes && totalBytes > 0)
                     {
-                        await ExecuteSilentPurgeAsync(settings, $"Storage threshold reached ({FormatBytes(totalBytes)} >= {settings.SizeTriggerValue} {settings.SizeTriggerUnit})");
+                        await ExecuteSilentPurgeAsync(
+                            settings,
+                            $"Storage threshold reached ({FormatBytes(totalBytes)} >= {settings.SizeTriggerValue} {settings.SizeTriggerUnit})",
+                            entries);
                         return;
                     }
                 }
@@ -108,14 +113,66 @@ namespace ShaderPurge.Services
             }
         }
 
-        private async Task ExecuteSilentPurgeAsync(AppSettings settings, string triggerReason)
+        /// <summary>
+        /// Sums cache sizes without double-counting parent directories whose child folders
+        /// are already represented as separate entries (e.g. Steam shadercache root + per-game AppIDs).
+        /// </summary>
+        public static long ComputeDeduplicatedTotalBytes(IEnumerable<ShaderCacheEntry> entries)
+        {
+            var existing = entries.Where(e => e.Exists && e.SizeBytes > 0 && !string.IsNullOrWhiteSpace(e.Path)).ToList();
+            var normalizedPaths = existing
+                .Select(e => NormalizePath(e.Path))
+                .ToList();
+
+            long total = 0;
+            for (int i = 0; i < existing.Count; i++)
+            {
+                string currentPath = normalizedPaths[i];
+                bool hasChildEntry = false;
+
+                for (int j = 0; j < normalizedPaths.Count; j++)
+                {
+                    if (i == j) continue;
+                    string candidate = normalizedPaths[j];
+                    if (candidate.StartsWith(currentPath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    {
+                        hasChildEntry = true;
+                        break;
+                    }
+                }
+
+                if (!hasChildEntry)
+                {
+                    total += existing[i].SizeBytes;
+                }
+            }
+
+            return total;
+        }
+
+        private static string NormalizePath(string path)
+        {
+            try
+            {
+                return Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            }
+            catch
+            {
+                return path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            }
+        }
+
+        private async Task ExecuteSilentPurgeAsync(
+            AppSettings settings,
+            string triggerReason,
+            List<ShaderCacheEntry>? prescannedEntries = null)
         {
             if (settings.SafePurgeLaunchers)
             {
                 await _launcherManager.TerminateRunningLaunchersAsync();
             }
 
-            var entries = await _scannerService.ScanAllCachesAsync(settings.CustomDirectories);
+            var entries = prescannedEntries ?? await _scannerService.ScanAllCachesAsync(settings.CustomDirectories);
             var targets = entries.Where(e => e.Exists && e.SizeBytes > 0).ToList();
 
             if (targets.Count > 0)

@@ -12,11 +12,15 @@ namespace ShaderPurge.Services
         private const string RunRegistryKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string AppRegistryValueName = "ShaderPurge";
 
-        private static readonly string SettingsDirectory = Path.Combine(
+        private static readonly string DefaultSettingsDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "ShaderPurge");
 
-        private static readonly string SettingsFilePath = Path.Combine(SettingsDirectory, "settings.json");
+        private static readonly string DefaultSettingsFilePath = Path.Combine(DefaultSettingsDirectory, "settings.json");
+
+        private readonly string _settingsFilePath;
+        private readonly string _settingsDirectory;
+        private readonly bool _syncStartupRegistry;
 
         private readonly JsonSerializerOptions _jsonOptions = new()
         {
@@ -24,18 +28,34 @@ namespace ShaderPurge.Services
             PropertyNameCaseInsensitive = true
         };
 
+        public SettingsService() : this(null, syncStartupRegistry: true)
+        {
+        }
+
+        public SettingsService(string? customSettingsFilePath, bool syncStartupRegistry = true)
+        {
+            _settingsFilePath = string.IsNullOrWhiteSpace(customSettingsFilePath)
+                ? DefaultSettingsFilePath
+                : customSettingsFilePath;
+            _settingsDirectory = Path.GetDirectoryName(_settingsFilePath) ?? DefaultSettingsDirectory;
+            _syncStartupRegistry = syncStartupRegistry;
+        }
+
         public AppSettings LoadSettings()
         {
             try
             {
-                if (File.Exists(SettingsFilePath))
+                if (File.Exists(_settingsFilePath))
                 {
-                    string json = File.ReadAllText(SettingsFilePath);
+                    string json = File.ReadAllText(_settingsFilePath);
                     var settings = JsonSerializer.Deserialize<AppSettings>(json, _jsonOptions);
                     if (settings != null)
                     {
-                        // Check actual registry state for start with windows
-                        settings.StartWithWindows = IsStartupEnabled();
+                        if (_syncStartupRegistry)
+                        {
+                            // Check actual registry state for start with windows
+                            settings.StartWithWindows = IsStartupEnabled();
+                        }
                         return settings;
                     }
                 }
@@ -46,7 +66,10 @@ namespace ShaderPurge.Services
             }
 
             var defaultSettings = new AppSettings();
-            defaultSettings.StartWithWindows = IsStartupEnabled();
+            if (_syncStartupRegistry)
+            {
+                defaultSettings.StartWithWindows = IsStartupEnabled();
+            }
             return defaultSettings;
         }
 
@@ -54,16 +77,19 @@ namespace ShaderPurge.Services
         {
             try
             {
-                if (!Directory.Exists(SettingsDirectory))
+                if (!Directory.Exists(_settingsDirectory))
                 {
-                    Directory.CreateDirectory(SettingsDirectory);
+                    Directory.CreateDirectory(_settingsDirectory);
                 }
 
                 string json = JsonSerializer.Serialize(settings, _jsonOptions);
-                File.WriteAllText(SettingsFilePath, json);
+                File.WriteAllText(_settingsFilePath, json);
 
-                // Update Windows Startup registry
-                SetStartupEnabled(settings.StartWithWindows);
+                if (_syncStartupRegistry)
+                {
+                    // Update Windows Startup registry
+                    SetStartupEnabled(settings.StartWithWindows);
+                }
             }
             catch
             {
@@ -94,7 +120,8 @@ namespace ShaderPurge.Services
 
                 if (enable)
                 {
-                    string exePath = Process.GetCurrentProcess().MainModule?.FileName
+                    string exePath = Environment.ProcessPath
+                                     ?? Process.GetCurrentProcess().MainModule?.FileName
                                      ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ShaderPurge.exe");
                     key.SetValue(AppRegistryValueName, $"\"{exePath}\" --minimized");
                 }

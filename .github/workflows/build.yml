@@ -1,0 +1,62 @@
+name: Build & Test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore ShaderPurge.Tests/ShaderPurge.Tests.csproj
+
+      - name: Build (Release)
+        run: dotnet build ShaderPurge.csproj --configuration Release
+
+      - name: Run unit tests
+        run: dotnet test ShaderPurge.Tests/ShaderPurge.Tests.csproj --configuration Release --verbosity normal
+
+      - name: Publish single-file win-x64 (self-contained)
+        run: >
+          dotnet publish ShaderPurge.csproj
+          --configuration Release
+          --runtime win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:EnableCompressionInSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          --output ./publish/win-x64
+
+      - name: Publish single-file win-x64 (slim, framework-dependent)
+        run: >
+          dotnet publish ShaderPurge.csproj
+          --configuration Release
+          --runtime win-x64
+          --self-contained false
+          -p:PublishSingleFile=true
+          --output ./publish/win-x64-slim
+
+      - name: Upload self-contained artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShaderPurge-win-x64
+          path: ./publish/win-x64/ShaderPurge.exe
+
+      - name: Upload slim artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShaderPurge-win-x64-slim
+          path: ./publish/win-x64-slim/ShaderPurge.exe

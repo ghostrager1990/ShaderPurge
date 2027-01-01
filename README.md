@@ -52,17 +52,10 @@ Modern 3D games precompile shaders into local driver and API caches to avoid run
 * [.NET 9.0 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
 * Visual Studio 2022 or VS Code
 
-## Building from Source
-
-### Prerequisites
-* Windows 10 / 11 (x64)
-* [.NET 9.0 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
-* Visual Studio 2022 or VS Code
-
 ### Build & Run
 ```bash
 # Clone repository
-git clone [https://github.com/ghostrager1990/ShaderPurge.git](https://github.com/ghostrager1990/ShaderPurge.git)
+git clone https://github.com/ghostrager1990/ShaderPurge.git
 cd ShaderPurge
 
 # Compile & Run
