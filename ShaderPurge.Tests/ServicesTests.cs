@@ -75,24 +75,32 @@ namespace ShaderPurge.Tests
         [TestMethod]
         public void Test_SettingsService_Persistence()
         {
-            var service = new SettingsService();
-            var settings = new AppSettings
+            var tempPath = Path.Combine(Path.GetTempPath(), $"ShaderPurge_TestSettings_{Guid.NewGuid():N}.json");
+            try
             {
-                Theme = "Dark",
-                CloseLaunchersBeforePurge = true,
-                MinimizeToTrayOnClose = true,
-                AutoScanOnStartup = true,
-                CustomDirectories = { new CustomCacheDirectory { Path = @"C:\Games\CustomGame", Name = "Custom Game Cache" } }
-            };
+                var service = new SettingsService(tempPath, syncStartupRegistry: false);
+                var settings = new AppSettings
+                {
+                    Theme = "Dark",
+                    CloseLaunchersBeforePurge = true,
+                    MinimizeToTrayOnClose = true,
+                    AutoScanOnStartup = true,
+                    CustomDirectories = { new CustomCacheDirectory { Path = @"C:\Games\CustomGame", Name = "Custom Game Cache" } }
+                };
 
-            service.SaveSettings(settings);
-            var loaded = service.LoadSettings();
+                service.SaveSettings(settings);
+                var loaded = service.LoadSettings();
 
-            Assert.IsNotNull(loaded);
-            Assert.AreEqual("Dark", loaded.Theme);
-            Assert.IsTrue(loaded.CloseLaunchersBeforePurge);
-            Assert.IsTrue(loaded.MinimizeToTrayOnClose);
-            Assert.IsTrue(loaded.CustomDirectories.Any(c => c.Path == @"C:\Games\CustomGame"));
+                Assert.IsNotNull(loaded);
+                Assert.AreEqual("Dark", loaded.Theme);
+                Assert.IsTrue(loaded.CloseLaunchersBeforePurge);
+                Assert.IsTrue(loaded.MinimizeToTrayOnClose);
+                Assert.IsTrue(loaded.CustomDirectories.Any(c => c.Path == @"C:\Games\CustomGame"));
+            }
+            finally
+            {
+                try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+            }
         }
 
         [TestMethod]
@@ -182,29 +190,52 @@ namespace ShaderPurge.Tests
         [TestMethod]
         public void Test_SettingsService_DefaultsAndPersistence()
         {
-            var service = new SettingsService();
-            var defaults = new AppSettings();
+            var tempPath = Path.Combine(Path.GetTempPath(), $"ShaderPurge_TestDefaults_{Guid.NewGuid():N}.json");
+            try
+            {
+                var service = new SettingsService(tempPath, syncStartupRegistry: false);
+                var defaults = new AppSettings();
 
-            Assert.IsFalse(defaults.StartWithWindows);
-            Assert.AreEqual(WindowCloseAction.ExitApplication, defaults.CloseAction);
-            Assert.IsTrue(defaults.ShowCloseToTrayNotice);
-            Assert.IsFalse(defaults.EnableSizeTrigger);
-            Assert.AreEqual(500, defaults.SizeTriggerValue);
-            Assert.AreEqual(SizeUnit.MB, defaults.SizeTriggerUnit);
-            Assert.IsFalse(defaults.EnableScheduleTrigger);
-            Assert.AreEqual(PurgeScheduleInterval.Weekly, defaults.ScheduleInterval);
-            Assert.AreEqual(new TimeSpan(3, 0, 0), defaults.ScheduleTime);
-            Assert.IsTrue(defaults.NotifyOnAutoPurge);
-            Assert.IsTrue(defaults.SafePurgeLaunchers);
+                Assert.IsFalse(defaults.StartWithWindows);
+                Assert.AreEqual(WindowCloseAction.ExitApplication, defaults.CloseAction);
+                Assert.IsTrue(defaults.ShowCloseToTrayNotice);
+                Assert.IsFalse(defaults.EnableSizeTrigger);
+                Assert.AreEqual(500, defaults.SizeTriggerValue);
+                Assert.AreEqual(SizeUnit.MB, defaults.SizeTriggerUnit);
+                Assert.IsFalse(defaults.EnableScheduleTrigger);
+                Assert.AreEqual(PurgeScheduleInterval.Weekly, defaults.ScheduleInterval);
+                Assert.AreEqual(new TimeSpan(3, 0, 0), defaults.ScheduleTime);
+                Assert.IsTrue(defaults.NotifyOnAutoPurge);
+                Assert.IsTrue(defaults.SafePurgeLaunchers);
 
-            // Test serialization / roundtrip
-            service.SaveSettings(defaults);
-            var loaded = service.LoadSettings();
+                // Test serialization / roundtrip
+                service.SaveSettings(defaults);
+                var loaded = service.LoadSettings();
 
-            Assert.IsNotNull(loaded);
-            Assert.AreEqual(defaults.CloseAction, loaded.CloseAction);
-            Assert.AreEqual(defaults.SizeTriggerValue, loaded.SizeTriggerValue);
-            Assert.AreEqual(defaults.ScheduleInterval, loaded.ScheduleInterval);
+                Assert.IsNotNull(loaded);
+                Assert.AreEqual(defaults.CloseAction, loaded.CloseAction);
+                Assert.AreEqual(defaults.SizeTriggerValue, loaded.SizeTriggerValue);
+                Assert.AreEqual(defaults.ScheduleInterval, loaded.ScheduleInterval);
+            }
+            finally
+            {
+                try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+            }
+        }
+
+        [TestMethod]
+        public void Test_AutomationService_DeduplicatesNestedPaths()
+        {
+            var entries = new[]
+            {
+                new ShaderCacheEntry { Path = @"C:\Steam\steamapps\shadercache", Exists = true, SizeBytes = 3000 },
+                new ShaderCacheEntry { Path = @"C:\Steam\steamapps\shadercache\1091500", Exists = true, SizeBytes = 2000 },
+                new ShaderCacheEntry { Path = @"C:\Steam\steamapps\shadercache\1245620", Exists = true, SizeBytes = 1000 },
+                new ShaderCacheEntry { Path = @"C:\Users\Test\AppData\Local\D3DSCache", Exists = true, SizeBytes = 500 }
+            };
+
+            long total = AutomationService.ComputeDeduplicatedTotalBytes(entries);
+            Assert.AreEqual(3500, total);
         }
     }
 }
