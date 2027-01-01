@@ -166,6 +166,18 @@ namespace ShaderPurge.ViewModels
         public AutomationService Automation => _automationService;
         private readonly AutomationService _automationService;
 
+        public string AppVersionShort { get; } = GetAppVersionString(includePatch: false);
+        public string AppVersionFull { get; } = GetAppVersionString(includePatch: true);
+        public string AppAboutSubtitle => $"ShaderPurge {AppVersionFull} — High-Performance DirectX, GPU & Steam Pipeline Cache Purge Engine";
+        public string AppFooterText => $"ShaderPurge {AppVersionFull} • Developed by Stanorius © 2026";
+
+        private static string GetAppVersionString(bool includePatch)
+        {
+            var v = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+            if (v == null) return "v1.0";
+            return includePatch ? $"v{v.Major}.{v.Minor}.{v.Build}" : $"v{v.Major}.{v.Minor}";
+        }
+
         public MainViewModel()
         {
             _scannerService = new CacheScannerService();
@@ -722,9 +734,9 @@ namespace ShaderPurge.ViewModels
 
         private void UpdateTotals(bool animate = false)
         {
-            long totalBytes = 0;
+            long totalBytes = AutomationService.ComputeDeduplicatedTotalBytes(CacheEntries);
+            long selectedBytes = AutomationService.ComputeDeduplicatedTotalBytes(CacheEntries.Where(e => e.IsSelected));
             int totalFiles = 0;
-            long selectedBytes = 0;
             int selectedFiles = 0;
             int selectedCount = 0;
             int activeLocations = 0;
@@ -733,7 +745,6 @@ namespace ShaderPurge.ViewModels
             {
                 if (entry.Exists)
                 {
-                    totalBytes += entry.SizeBytes;
                     totalFiles += entry.FileCount;
 
                     if (entry.SizeBytes > 0 || entry.FileCount > 0)
@@ -743,7 +754,6 @@ namespace ShaderPurge.ViewModels
 
                     if (entry.IsSelected)
                     {
-                        selectedBytes += entry.SizeBytes;
                         selectedFiles += entry.FileCount;
                         selectedCount++;
                     }
