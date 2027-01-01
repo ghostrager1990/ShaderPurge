@@ -432,7 +432,7 @@ namespace ShaderPurge.ViewModels
                 UpdateTotals(animate: true);
                 ApplyFilter(SelectedFilter);
 
-                StatusMessage = $"Scan completed: {ActiveLocationsCount} active cache locations found ({TotalCacheSizeFormatted}).";
+                StatusMessage = $"Scan completed: {ActiveLocationsCount} active cache locations found ({ShaderCacheEntry.FormatBytes(_animTargetTotalBytes)}).";
             }
             catch (OperationCanceledException)
             {
