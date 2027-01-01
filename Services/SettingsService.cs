@@ -99,6 +99,8 @@ namespace ShaderPurge.Services
 
         public bool IsStartupEnabled()
         {
+            if (QuerySchtasksExists()) return true;
+
             try
             {
                 using var key = Registry.CurrentUser.OpenSubKey(RunRegistryKey, false);
@@ -113,29 +115,87 @@ namespace ShaderPurge.Services
 
         public void SetStartupEnabled(bool enable)
         {
+            if (enable)
+            {
+                string exePath = Environment.ProcessPath
+                                 ?? Process.GetCurrentProcess().MainModule?.FileName
+                                 ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ShaderPurge.exe");
+                string command = $"\"{exePath}\" --minimized";
+
+                // Prefer Task Scheduler with HIGHEST privileges so elevated startup runs silently without UAC prompt
+                if (RunSchtasks($"/Create /F /SC ONLOGON /RL HIGHEST /TN \"{AppRegistryValueName}\" /TR \"{command}\""))
+                {
+                    RemoveRegistryEntry();
+                    return;
+                }
+
+                // Fallback to HKCU Run registry key
+                try
+                {
+                    using var key = Registry.CurrentUser.OpenSubKey(RunRegistryKey, true);
+                    key?.SetValue(AppRegistryValueName, command);
+                }
+                catch
+                {
+                    // Registry write may fail if permissions are restricted
+                }
+            }
+            else
+            {
+                RunSchtasks($"/Delete /F /TN \"{AppRegistryValueName}\"");
+                RemoveRegistryEntry();
+            }
+        }
+
+        private static bool QuerySchtasksExists()
+        {
+            return RunSchtasks($"/Query /TN \"{AppRegistryValueName}\"");
+        }
+
+        private static bool RunSchtasks(string arguments)
+        {
+            try
+            {
+                var startInfo = new ProcessStartInfo
+                {
+                    FileName = "schtasks.exe",
+                    Arguments = arguments,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                };
+
+                using var process = Process.Start(startInfo);
+                if (process == null) return false;
+
+                if (!process.WaitForExit(5000))
+                {
+                    try { process.Kill(entireProcessTree: true); } catch { }
+                    return false;
+                }
+
+                return process.ExitCode == 0;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void RemoveRegistryEntry()
+        {
             try
             {
                 using var key = Registry.CurrentUser.OpenSubKey(RunRegistryKey, true);
-                if (key == null) return;
-
-                if (enable)
+                if (key?.GetValue(AppRegistryValueName) != null)
                 {
-                    string exePath = Environment.ProcessPath
-                                     ?? Process.GetCurrentProcess().MainModule?.FileName
-                                     ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ShaderPurge.exe");
-                    key.SetValue(AppRegistryValueName, $"\"{exePath}\" --minimized");
-                }
-                else
-                {
-                    if (key.GetValue(AppRegistryValueName) != null)
-                    {
-                        key.DeleteValue(AppRegistryValueName, false);
-                    }
+                    key.DeleteValue(AppRegistryValueName, false);
                 }
             }
             catch
             {
-                // Registry write may fail if permissions are restricted
+                // Ignore restricted registry errors
             }
         }
 

@@ -368,6 +368,46 @@ namespace ShaderPurge.Services
                 Path = Path.Combine(localAppData, "Ubisoft Game Launcher", "cache")
             });
 
+            list.Add(new CacheTargetDefinition
+            {
+                Name = "Riot Client Cache",
+                Description = "Riot Client (Valorant / League of Legends) local data and web cache.",
+                Category = CacheCategory.GameEngine,
+                Path = Path.Combine(localAppData, "Riot Games", "Riot Client", "Data", "Cache")
+            });
+
+            list.Add(new CacheTargetDefinition
+            {
+                Name = "Xbox App Local Cache",
+                Description = "Microsoft Store / Xbox PC gaming app local web and rendering cache.",
+                Category = CacheCategory.GameEngine,
+                Path = Path.Combine(localAppData, "Packages", "Microsoft.GamingApp_8wekyb3d8bbwe", "LocalCache")
+            });
+
+            list.Add(new CacheTargetDefinition
+            {
+                Name = "Discord GPU Cache",
+                Description = "Discord Electron Chromium GPU shader and graphics cache.",
+                Category = CacheCategory.GameEngine,
+                Path = Path.Combine(appData, "discord", "GPUCache")
+            });
+
+            list.Add(new CacheTargetDefinition
+            {
+                Name = "Vulkan Fossilize Cache (LocalAppData)",
+                Description = "User-level Vulkan pipeline and Fossilize shader cache.",
+                Category = CacheCategory.DirectX,
+                Path = Path.Combine(localAppData, "vulkan")
+            });
+
+            list.Add(new CacheTargetDefinition
+            {
+                Name = "Vulkan Cache (ProgramData)",
+                Description = "System-wide Vulkan runtime cache.",
+                Category = CacheCategory.DirectX,
+                Path = Path.Combine(programData, "Vulkan")
+            });
+
             // --- Custom User-Added Directories ---
             if (customDirectories != null)
             {

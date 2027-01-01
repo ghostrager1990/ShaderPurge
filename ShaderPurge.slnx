@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ShaderPurge.csproj" />
+  <Project Path="ShaderPurge.Tests/ShaderPurge.Tests.csproj" />
+</Solution>
